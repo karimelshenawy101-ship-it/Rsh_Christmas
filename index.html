@@ -249,12 +249,12 @@ async function api(action,data){
   let landed;
   if(action==='register'){S={customer:{phone:customer.phone,name:data.name},wheel:{att:0,prize:null},box:null,scratch:{prize:Math.floor(Math.random()*SP.length)},selected:null};logLead(data.name)}
   if(action==='spin'){S.wheel.att++;const free=WP.findIndex(p=>p.free);
-    if(Math.random()<FREE_ODDS)landed=free;else landed=pickIndex(WP.map(p=>p.retry&&S.wheel.att>=MAX_TRIES?0:p.w));
+    if(Math.random()<FREE_ODDS)landed=free;else landed=pickIndex(WP.map(p=>(p.retry&&S.wheel.att>=MAX_TRIES)||(p.course&&S.box&&p.course===BP[S.box.prize].course)?0:p.w));
     if(!WP[landed].retry)S.wheel.prize=landed}
-  if(action==='box')S.box={pick:data.pick,prize:Math.floor(Math.random()*BP.length)};
+  if(action==='box'){const used=S.wheel.prize!=null?WP[S.wheel.prize].course:null,list=BP.map((b,i)=>i).filter(i=>!used||BP[i].course!==used);S.box={pick:data.pick,prize:rnd(list)}}
   if(action==='select'){if(flags.get(CHOSEN))throw new Error(BLOCKED);
     const g=data.gift,desc=g==='wheel'?WP[S.wheel.prize].t:g==='scratch'?SP[S.scratch.prize]:BP[S.box.prize].t+' — '+BP[S.box.prize].d;
-    const title={wheel:'جايزة العجلة',scratch:'هدية كارت الخربشة',box:'هدية صندوق المفاجأة'}[g];
+    const title={wheel:'جايزة العجلة',scratch:'هدية الترشيحات',box:'هدية صندوق المفاجأة'}[g];
     S.selected={title,desc,code:'RSH-'+Math.random().toString(36).slice(2,8).toUpperCase(),expiresAt:Date.now()+7*864e5};
     flags.set(CHOSEN,JSON.stringify(S.selected))}
   return JSON.parse(JSON.stringify(Object.assign({landed},S)));
@@ -309,9 +309,8 @@ function mega(){duck(6500);SFX.win();for(let k=0;k<5;k++)setTimeout(()=>confetti
 const WP=[
  {i:'🥉',t:'خصم '+OFFERS.BRONZE+'% على عضوية برونز',s:['عضوية برونز','خصم '+OFFERS.BRONZE+'%'],c:'#b5651d',fg:'#fff',w:14},
  {i:'🥇',t:'خصم '+OFFERS.GOLD+'% على عضوية جولد',s:['عضوية جولد','خصم '+OFFERS.GOLD+'%'],c:'#e0a812',fg:'#2d1f02',w:3},
- {i:'👥',t:'سشن مجاني لصاحبك',s:['سشن مجاني','لصاحبك'],c:'#7c3aed',fg:'#fff',w:28},
  {i:'📜',t:'خصم '+OFFERS.AUC+'% على شهادة الـ AUC',s:['شهادة AUC','خصم '+OFFERS.AUC+'%'],c:'#0e9fb5',fg:'#fff',w:12},
- {i:'💻',t:'خصم '+OFFERS.PROG+'% على كورس البرمجة',s:['كورس برمجة','خصم '+OFFERS.PROG+'%'],c:'#1f6fe0',fg:'#fff',w:18},
+ {course:'prog',i:'💻',t:'خصم '+OFFERS.PROG+'% على كورس البرمجة',s:['كورس برمجة','خصم '+OFFERS.PROG+'%'],c:'#1f6fe0',fg:'#fff',w:18},
  {i:'🎁',t:'Level مجاني',s:['Level','مجاني'],c:'#12a56a',fg:'#fff',w:0,free:true},
  {i:'🔄',t:'حاول مرة أخرى',s:['حاول','مرة أخرى'],c:'#d7263d',fg:'#fff',w:20,retry:true}
 ];
@@ -359,10 +358,8 @@ function initScratch(){const sp=scratchGet();$('scratchMsg').textContent='🎁 '
  cvs.addEventListener('pointerdown',e=>{down=true;try{cvs.setPointerCapture(e.pointerId)}catch(_){}scr(e)});cvs.addEventListener('pointermove',scr);addEventListener('pointerup',()=>down=false);addEventListener('pointercancel',()=>down=false)}
 function revealScratch(quiet){if(done.has(2))return;$('scratchCv').classList.add('gone');const st=scratchGet(),db=read();st.open=true;const n=$('scratchResult');n.className='note win';n.textContent='🎉 مبروك! هديتك من الكارت: '+SP[st.prize];markGame(2,quiet)}
 const BP=[
- {t:'First Referral',d:'كود ترشيح خاص. تحصل على مكافأة مجانية يحددها مدير الفرع بعد أول حجز مدفوع مؤكد.'},
- {t:'Double Referral',d:'رشّح صديقين جديدين مختلفين، وبعد إتمام الحجز والدفع لكل منهما تستحق Level مجاني.'},
- {t:'Christmas Course Discount',d:'خصم 30% على ICDL — خصم كريسماس مخصص ليك.'},
- {t:'Christmas Course Discount',d:'خصم 30% على Programming — خصم كريسماس مخصص ليك.'}
+ {course:'icdl',t:'خصم كريسماس',d:'خصم 30% على كورس ICDL.'},
+ {course:'prog',t:'خصم كريسماس',d:'خصم 30% على كورس البرمجة.'}
 ];
 const boxGet=()=>((read()[customer.phone]||{}).box)||null;
 function openBox(btn,quiet){const st=boxGet(),all=[...document.querySelectorAll('#g3 .pick')];all.forEach(b=>{b.disabled=true;if(b!==btn){b.classList.add('dim');b.textContent='🔒'}});btn.classList.remove('shake');btn.classList.add('opened');btn.textContent='🌟';const n=$('boxResult');n.className='note win';n.textContent='🎁 صندوقك فيه: '+BP[st.prize].t+' — '+BP[st.prize].d;markGame(3,quiet)}
@@ -382,7 +379,7 @@ $('regForm').addEventListener('submit',async e=>{e.preventDefault();let name=$('
 
 /* ====== Gifts ====== */
 function showGifts(){const w=wheelGet(),sc=scratchGet(),bx=boxGet();if(done.size!==3||w.prize==null||!bx)return;SFX.sparkle();
- let gifts=[{id:'wheel',icon:'🎡',title:'جايزة العجلة',desc:WP[w.prize].t},{id:'scratch',icon:'🎫',title:'هدية كارت الخربشة',desc:SP[sc.prize]},{id:'box',icon:'📦',title:'هدية صندوق المفاجأة',desc:BP[bx.prize].t+' — '+BP[bx.prize].d}];
+ let gifts=[{id:'wheel',icon:'🎡',title:'جايزة العجلة',desc:WP[w.prize].t},{id:'scratch',icon:'🎫',title:'هدية الترشيحات',desc:SP[sc.prize]},{id:'box',icon:'📦',title:'هدية صندوق المفاجأة',desc:BP[bx.prize].t+' — '+BP[bx.prize].d}];
  let grid=$('giftGrid');grid.innerHTML='';gifts.forEach(g=>{let card=document.createElement('div');card.className='gift';card.innerHTML='<div class="gifticon">'+g.icon+'</div><h3>'+g.title+'</h3><p>'+g.desc+'</p><button class="btn gold full" type="button">اختار الهدية دي</button>';
   const btn=card.querySelector('button');let armed=false,tm;btn.addEventListener('click',()=>{SFX.click();if(!armed){armed=true;btn.textContent='اضغط تاني للتأكيد ✅';btn.classList.add('confirming');clearTimeout(tm);tm=setTimeout(()=>{armed=false;btn.textContent='اختار الهدية دي';btn.classList.remove('confirming')},5000);return}selectGift(g)});grid.appendChild(card)});
  if(flags.get(CHOSEN))showBlocked(grid);
