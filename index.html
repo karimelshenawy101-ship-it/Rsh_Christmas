@@ -266,7 +266,8 @@ async function api(action,data){
   let landed;
   if(action==='register'){S={customer:{phone:customer.phone,name:data.name},wheel:{att:0,prize:null},box:null,scratch:{prize:Math.floor(Math.random()*2)},selected:null};logLead(data.name)}
   if(action==='spin'){S.wheel.att++;
-    landed=pickIndex(WP.map(p=>(p.retry&&S.wheel.att>=MAX_TRIES)||(p.course&&S.box&&p.course===BP[S.box.prize].course)?0:p.w));
+    const free=WP.findIndex(p=>p.free),first=!flags.get('rsh_free_roll');flags.set('rsh_free_roll','1');
+    if(first&&Math.random()<1/1000)landed=free;else landed=pickIndex(WP.map(p=>(p.retry&&S.wheel.att>=MAX_TRIES)||(p.course&&S.box&&p.course===BP[S.box.prize].course)?0:p.w));
     if(!WP[landed].retry)S.wheel.prize=landed}
   if(action==='box')S.box={pick:data.pick,prize:1-S.scratch.prize};
   if(action==='select'){if(flags.get(CHOSEN))throw new Error(BLOCKED);
@@ -324,6 +325,7 @@ function mega(){duck(6500);SFX.win();for(let k=0;k<5;k++)setTimeout(()=>confetti
 
 /* ====== Wheel ====== */
 const WP=[
+ {i:'🎁',t:'Level مجاني',s:['Level','مجاني'],c:'#12a56a',fg:'#fff',w:0,free:true},
  {i:'🥉',t:'خصم '+OFFERS.BRONZE+'% على عضوية برونز',s:['عضوية برونز','خصم '+OFFERS.BRONZE+'%'],c:'#b5651d',fg:'#fff',w:14},
  {i:'🥇',t:'خصم '+OFFERS.GOLD+'% على عضوية جولد',s:['عضوية جولد','خصم '+OFFERS.GOLD+'%'],c:'#e0a812',fg:'#2d1f02',w:3},
  {i:'📜',t:'خصم '+OFFERS.AUC+'% على شهادة الـ AUC',s:['شهادة AUC','خصم '+OFFERS.AUC+'%'],c:'#0e9fb5',fg:'#fff',w:12},
